@@ -1,0 +1,56 @@
+{
+  "website": [
+    {"field":"target_audience","label":"Target audience","blocking":true},
+    {"field":"pages","label":"Required pages or sections","blocking":true},
+    {"field":"content_owner","label":"Who provides website content","blocking":false},
+    {"field":"visual_direction","label":"Visual direction or references","blocking":false},
+    {"field":"platform","label":"Preferred platform or technology","blocking":false},
+    {"field":"domain_hosting","label":"Domain and hosting responsibility","blocking":false},
+    {"field":"deadline","label":"Deadline or launch date","blocking":true},
+    {"field":"budget","label":"Budget range","blocking":true},
+    {"field":"functional_requirements","label":"Required functionality","blocking":false}
+  ],
+  "mobile_app": [
+    {"field":"target_audience","label":"Target audience","blocking":true},
+    {"field":"platform","label":"Target platform (iOS, Android, or both)","blocking":true},
+    {"field":"core_features","label":"Core app features","blocking":true},
+    {"field":"design_direction","label":"Design direction","blocking":false},
+    {"field":"backend_integrations","label":"Backend or third-party integrations","blocking":false},
+    {"field":"deadline","label":"Deadline","blocking":true},
+    {"field":"budget","label":"Budget range","blocking":true}
+  ],
+  "logo": [
+    {"field":"brand_name","label":"Brand or business name","blocking":true},
+    {"field":"industry","label":"Industry or business context","blocking":true},
+    {"field":"style","label":"Preferred logo style","blocking":false},
+    {"field":"colors","label":"Preferred or prohibited colors","blocking":false},
+    {"field":"usage","label":"Where the logo will be used","blocking":false},
+    {"field":"deadline","label":"Deadline","blocking":true},
+    {"field":"budget","label":"Budget range","blocking":true}
+  ],
+  "video": [
+    {"field":"video_purpose","label":"Video purpose","blocking":true},
+    {"field":"duration","label":"Video duration","blocking":true},
+    {"field":"format","label":"Video format or aspect ratio","blocking":false},
+    {"field":"assets","label":"Footage, images, or assets supplied","blocking":false},
+    {"field":"style","label":"Editing style or references","blocking":false},
+    {"field":"deadline","label":"Deadline","blocking":true},
+    {"field":"budget","label":"Budget range","blocking":true}
+  ],
+  "content_writing": [
+    {"field":"content_type","label":"Content type","blocking":true},
+    {"field":"audience","label":"Target audience","blocking":true},
+    {"field":"length","label":"Expected length","blocking":false},
+    {"field":"tone","label":"Writing tone","blocking":false},
+    {"field":"references","label":"Reference material","blocking":false},
+    {"field":"deadline","label":"Deadline","blocking":true},
+    {"field":"budget","label":"Budget range","blocking":true}
+  ],
+  "general": [
+    {"field":"deliverables","label":"Expected deliverables","blocking":true},
+    {"field":"target_audience","label":"Target audience","blocking":false},
+    {"field":"deadline","label":"Deadline","blocking":true},
+    {"field":"budget","label":"Budget range","blocking":true},
+    {"field":"constraints","label":"Important constraints","blocking":false}
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "quickly": {"category":"timeline","question":"What exact date or delivery window do you have in mind?","alternatives":["Within 2–3 days","Within one week","Within two weeks","A specific date"]},
+  "asap": {"category":"timeline","question":"What is the latest acceptable delivery date?","alternatives":["Today","Within 48 hours","Within one week","A specific date"]},
+  "modern": {"category":"design","question":"What does a modern look mean for this project?","alternatives":["Minimal and clean","Bold and expressive","Editorial and premium","Technology-focused"]},
+  "user-friendly": {"category":"usability","question":"Which user experience should be prioritized?","alternatives":["Simple navigation","Few steps to complete tasks","Accessible for beginners","Mobile-first experience"]},
+  "affordable": {"category":"budget","question":"What budget range should we work within?","alternatives":["Under ₹5,000","₹5,000–₹15,000","₹15,000–₹30,000","Other range"]},
+  "professional": {"category":"design","question":"Which visual qualities would make it feel professional?","alternatives":["Minimal and restrained","Corporate and formal","Premium and editorial","Friendly and approachable"]},
+  "attractive": {"category":"design","question":"What visual direction do you prefer?","alternatives":["Minimal","Colorful","Elegant","Playful"]},
+  "fast": {"category":"performance","question":"What should feel fast, and what response time is acceptable?","alternatives":["Page loads under 2 seconds","Actions respond immediately","Optimize large media","Other measurable target"]}
+}
