@@ -98,3 +98,13 @@ async def extract_requirements(text: str, project_type: str, mode: str = "ml") -
         summary=summary,
         items=items,
     ), warnings
+
+
+def validate_quotes(source_text: str, result: ExtractionResult) -> ExtractionResult:
+    """Validate every extracted quote against the original source text.
+
+    Kept as a small public helper for tests and callers that work with an
+    ExtractionResult object rather than a raw list of RequirementItem values.
+    """
+    validate_items(source_text, result.items)
+    return result

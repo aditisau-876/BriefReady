@@ -1,42 +1,45 @@
-# BriefReady Backend — Hybrid ML + Evidence-First Rules
+# BriefReady Backend
 
-FastAPI backend for BriefReady. The bundled CPU-friendly supervised classifier (word + character TF-IDF with LinearSVC) runs locally inside the backend. No hosted LLM, API key, database, GPU, or runtime model download is required for the `ml` mode.
+FastAPI backend for BriefReady. It combines a bundled CPU-friendly supervised text classifier (word + character TF-IDF with LinearSVC) with deterministic extraction rules and exact-quote validation. The `ml` mode does not require a hosted LLM, API key, GPU, database, or model download at runtime.
 
-## What the model does
+## What it does
 
-- Classifies unseen client statements into one of nine learned categories: budget, constraint, context, deadline, exclusion, feature, preference, question, and vague.
-- Adds exact-quote category suggestions to the extraction result.
-- Splits messages into sentence/paragraph clauses, including common contrastive clauses.
-- Rejects weak-margin or obviously noisy predictions where possible.
+- Classifies previously unseen client statements into nine categories: `budget`, `constraint`, `context`, `deadline`, `exclusion`, `feature`, `preference`, `question`, and `vague`.
+- Adds exact-source-quote category suggestions to deterministic extraction results.
+- Keeps ML-only suggestions unresolved (`unclear`) until a person reviews them.
+- Uses deterministic rules for structured details such as page counts, platforms, durations, budgets and dates.
+- Validates every emitted quote as an exact substring of the original message.
+- Detects project decision gaps, vague terms, clarification questions and readiness.
+- Supports a manual client-reply merge workflow.
 
-The classifier is **not a generative LLM**. It does not write a brief or invent missing facts. ML-only suggestions remain `unclear` until reviewed. The deterministic evidence validator checks that each quote is an exact substring of the original client message. Existing rules continue to extract structured details such as page counts, platforms, durations, deadlines and budgets.
+The classifier is not a generative LLM. It always has a finite set of known labels; low-margin/noisy inputs may be rejected, but this is not a calibrated out-of-domain detector. Clause splitting helps with multi-part requests but does not guarantee multi-label interpretation of every complex sentence.
 
-## Folder layout
+## Structure
 
 ```text
 backend/
 ├── app/
-│   ├── models/
-│   │   └── briefready_classifier.joblib
+│   ├── api/routes/
+│   ├── core/
+│   ├── data/
 │   ├── engines/
-│   │   ├── ml_classifier.py
-│   │   ├── rules_engine.py
-│   │   └── evidence_validator.py
-│   ├── services/
-│   │   └── extraction_service.py
-│   └── ...
+│   ├── models/briefready_classifier.joblib
+│   ├── schemas/
+│   └── services/
+├── prompts/
 ├── tests/
-├── requirements.txt
-└── .env.example
+├── .env.example
+├── .python-version
+└── requirements.txt
 ```
 
-## Windows setup
+## Local setup (Windows PowerShell)
 
-Use Python 3.11 or newer (Python 3.13 is suitable).
+Python 3.12 is the tested target for this repository.
 
 ```powershell
 cd backend
-py -3.13 -m venv .venv
+py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
 pip install -r requirements.txt
@@ -44,17 +47,18 @@ Copy-Item .env.example .env
 uvicorn app.main:app --reload --port 8000
 ```
 
-Open `http://127.0.0.1:8000/docs`.
+API docs: `http://127.0.0.1:8000/docs`
+Health: `http://127.0.0.1:8000/health`
 
 ## Analysis modes
 
-`POST /api/analyze` accepts these modes:
+`POST /api/analyze` accepts:
 
-- `ml` (default): bundled ML classifier + deterministic rules + evidence validation.
-- `rules`: deterministic extraction only; useful as a fallback/comparison.
-- `ai`: optional OpenAI-compatible provider. If unavailable, the API falls back to bundled ML + rules and reports a warning.
+- `ml` (default): bundled classifier + deterministic rules + evidence validation.
+- `rules`: deterministic extraction only.
+- `ai`: optional OpenAI-compatible chat-completions provider; if not configured or unavailable, it falls back to ML/rules and reports a warning.
 
-Example:
+Example request:
 
 ```json
 {
@@ -64,39 +68,33 @@ Example:
 }
 ```
 
-The model is loaded from `app/models/briefready_classifier.joblib` once per backend worker. `/health` reports `ml_model_available` and the model's labels.
-
 ## API endpoints
 
-- `GET /health`
-- `POST /api/analyze`
-- `POST /api/extract`
-- `POST /api/brief/generate`
-- `POST /api/reply/merge`
+- `GET /` — API information
+- `GET /health` — backend and model status
+- `POST /api/analyze` — full analysis
+- `POST /api/extract` — extraction summary and items
+- `POST /api/brief/generate` — validates submitted items before generating a brief
+- `POST /api/reply/merge` — maps client reply evidence to unresolved items
 
 ## Tests
+
+From `backend/` with the virtual environment active:
 
 ```powershell
 python -m pytest -q
 ```
 
-## Deployment
+## Render deployment
 
-Set the service root to `backend`, build command to `pip install -r requirements.txt`, and start command to:
+Create a Python Web Service with **Root Directory** `backend`, **Build Command** `pip install -r requirements.txt`, and **Start Command**:
 
 ```bash
 uvicorn app.main:app --host 0.0.0.0 --port $PORT
 ```
 
-Set `CORS_ORIGINS` to the deployed frontend origin. Keep the bundled model artifact in the repository at `app/models/briefready_classifier.joblib`; it is loaded from disk and is not downloaded at runtime.
+The `.python-version` file selects Python 3.12. Set `CORS_ORIGINS` to the exact deployed frontend origin, e.g. `https://your-frontend.onrender.com`. Keep `app/models/briefready_classifier.joblib` in Git; it is loaded from disk. Never commit `.env` or `.venv`.
 
-This design avoids third-party inference charges and GPU requirements. It does **not** guarantee that a hosting provider's free tier offers unlimited uptime, memory, CPU or request volume. Check the selected host's current limits.
+## Model limitations
 
-## Model safety and limitations
-
-- The model always predicts among known classes internally; the integration applies a conservative margin-based rejection rule for weak predictions. This is not a calibrated probability or a perfect out-of-domain detector.
-- `question` is not converted into a requirement item.
-- ML-only suggestions remain unresolved (`status="unclear"`) pending review.
-- A valid quote proves only that the text appears in the source; it does not prove that the model's category interpretation is correct.
-- The training dataset contains synthetic/curated examples. The reported benchmark is not a guarantee of real-world accuracy. Evaluate with independently authored, anonymised client messages and keep paraphrase/template families out of the training split.
-- For sentences containing multiple intents, clause splitting helps but does not guarantee full multi-label extraction. This remains a candidate for a future multi-label model.
+The training data includes synthetic and manually curated examples. Its internal held-out benchmark is not a guarantee of real-world accuracy. Evaluate against independently authored, anonymised client messages. Keep paraphrases and examples from the same source/template family in the same split to reduce leakage. Exact quote validation proves only that a quote occurs in the source; it does not prove that the predicted semantic category is correct.
