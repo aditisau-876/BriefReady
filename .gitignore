@@ -17,7 +17,9 @@ backend/__pycache__/
 # IDE
 .vscode/
 .idea/
-
+.venv
 # OS
 .DS_Store
 Thumbs.db
+
+.venv/

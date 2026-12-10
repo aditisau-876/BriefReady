@@ -1,58 +1,55 @@
 # BriefReady Frontend
 
-Responsive React + Vite frontend for the FastAPI backend included in `backend_briefready.zip`.
+React + Vite single-page application for the BriefReady evidence-first client briefing workspace.
 
-## Features
-- Responsive evidence-first workspace with source request editor.
-- Calls the real `GET /health`, `POST /api/analyze`, `POST /api/reply/merge`, and `POST /api/brief/generate` backend routes.
-- Hybrid ML + Rules, Rules-only, and optional AI modes.
-- Confirmed / Unclear / Missing findings, evidence quote display, readiness summary, gaps and questions.
-- Editable brief title, Markdown copy, question tone presets, and client Reply Merge change log.
-- Session-only frontend state; no database or browser persistence.
+## Requirements
 
-## Run locally (Windows / VS Code)
+- Node.js 22.12 or newer
+- npm 10 or newer
+- The BriefReady FastAPI backend running locally or deployed
 
-1. Extract this ZIP.
-2. Open the `briefready-frontend` folder in VS Code.
-3. Open a terminal and run:
+## Local setup (Windows PowerShell)
 
-```bash
-npm install
-```
+From the repository root:
 
-4. Copy `.env.example` to `.env` (optional; the default backend URL is `http://127.0.0.1:8000`).
-5. Start the frontend:
-
-```bash
+```powershell
+cd frontend
+npm ci
+Copy-Item .env.example .env
+# Edit .env only if your backend URL differs from the default.
 npm run dev
 ```
 
-6. Start your existing backend in a second terminal:
+Open the Vite URL shown in the terminal (normally `http://localhost:5173`).
+
+Start the backend in a second terminal:
 
 ```powershell
-cd ..\\backend
-py -3.13 -m venv .venv
-.\\.venv\\Scripts\\Activate.ps1
+cd backend
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-Copy-Item .env.example .env
 uvicorn app.main:app --reload --port 8000
 ```
 
-Open the Vite URL printed in the frontend terminal (normally `http://localhost:5173`).
+## Environment variable
 
-## Backend integration
-The frontend assumes the backend root is `http://127.0.0.1:8000`. Change `VITE_API_BASE_URL` in `.env` if your backend runs elsewhere. The backend CORS setting must allow the frontend origin, normally `http://localhost:5173`.
+`VITE_API_BASE_URL` is the backend origin, for example `http://127.0.0.1:8000`. Vite embeds this value at build time. For Render, set it to the deployed backend URL before building the Static Site.
 
-### Endpoints used
-- `GET /health`
-- `POST /api/analyze`
-- `POST /api/reply/merge`
-- `POST /api/brief/generate` is available in the API client for future extension; the current brief view uses the validated analysis response.
+## Production build
 
-## Build
 ```bash
+npm ci
 npm run build
 ```
 
-## Important backend behavior
-The supplied backend is the source of truth for extraction, validation, gaps and readiness. The UI does not fabricate analysis results. `AI` mode may fall back to ML + Rules depending on backend configuration. The backend README documents its limitations and model behavior.
+The generated static site is in `dist/`.
+
+## Backend API used
+
+- `GET /health`
+- `POST /api/analyze`
+- `POST /api/reply/merge`
+- `POST /api/brief/generate` (available for validated brief generation)
+
+The frontend does not perform ML inference itself. All extraction, classification, quote validation, gaps and readiness calculations come from the backend.
