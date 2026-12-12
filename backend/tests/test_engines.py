@@ -223,3 +223,45 @@ def test_website_feature_statement_settles_functionality_gap():
     gaps = detect_gaps("website", items)
     functionality = next(g for g in gaps if g.field == "functional_requirements")
     assert functionality.status == "settled"
+
+
+def test_website_page_gap_is_settled_by_deliverable_extraction():
+    from app.engines.gap_detector import detect_gaps
+    from app.engines.evidence_validator import validate_items
+    text = "I need a website with 5 pages."
+    items = extract_with_rules(text, "website")
+    validate_items(text, items)
+    gaps = detect_gaps("website", items)
+    pages_gap = next(gap for gap in gaps if gap.field == "pages")
+    assert pages_gap.status == "settled"
+
+
+def test_reply_merge_keeps_new_facts_while_answering_an_open_gap():
+    unresolved = [{
+        "id": "gap_deadline", "category": "gap", "field": "deadline",
+        "value": "Deadline not specified", "status": "missing",
+        "evidence": {"quote": "", "source": "none"},
+        "validation": "missing_evidence", "blocking": True,
+    }]
+    response = client.post("/api/reply/merge", json={
+        "original_text": "I need a website.",
+        "reply_text": "Please deliver by Friday. We need 5 pages.",
+        "unresolved_items": unresolved,
+        "existing_items": [],
+    })
+    assert response.status_code == 200
+    data = response.json()
+    assert any(item["field"] == "deadline" for item in data["items"])
+    assert any(item["field"] == "pages" for item in data["items"])
+    assert next(gap for gap in data["gaps"] if gap["field"] == "pages")["status"] == "settled"
+
+
+def test_generic_constraint_does_not_settle_technology_platform_gap():
+    from app.engines.evidence_validator import validate_items
+    from app.engines.gap_detector import detect_gaps
+    text = "I do not need a login system."
+    items = extract_with_rules(text, "website")
+    validate_items(text, items)
+    gaps = detect_gaps("website", items)
+    platform_gap = next(gap for gap in gaps if gap.field == "platform")
+    assert platform_gap.status == "missing"
