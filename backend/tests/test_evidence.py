@@ -54,3 +54,21 @@ def test_empty_quote_is_downgraded():
     checked = validate_quotes("Some text", result)
     assert checked.items[0].validation == "missing_evidence"
     assert checked.items[0].status == "unclear"
+
+
+def test_paraphrased_value_is_not_confirmed_even_if_quote_exists():
+    result = ExtractionResult.model_validate({
+        "project_type": "website",
+        "summary": "Website",
+        "items": [{
+            "id": "req_4",
+            "category": "feature",
+            "field": "requested_features",
+            "value": "The client wants a complete online shop",
+            "status": "confirmed",
+            "evidence": {"quote": "I need a website.", "source": "original_request"}
+        }]
+    })
+    checked = validate_quotes("I need a website.", result)
+    assert checked.items[0].validation == "value_not_found"
+    assert checked.items[0].status == "unclear"
