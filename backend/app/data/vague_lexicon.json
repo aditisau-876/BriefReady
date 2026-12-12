@@ -1,10 +1,160 @@
 {
-  "quickly": {"category":"timeline","question":"What exact date or delivery window do you have in mind?","alternatives":["Within 2–3 days","Within one week","Within two weeks","A specific date"]},
-  "asap": {"category":"timeline","question":"What is the latest acceptable delivery date?","alternatives":["Today","Within 48 hours","Within one week","A specific date"]},
-  "modern": {"category":"design","question":"What does a modern look mean for this project?","alternatives":["Minimal and clean","Bold and expressive","Editorial and premium","Technology-focused"]},
-  "user-friendly": {"category":"usability","question":"Which user experience should be prioritized?","alternatives":["Simple navigation","Few steps to complete tasks","Accessible for beginners","Mobile-first experience"]},
-  "affordable": {"category":"budget","question":"What budget range should we work within?","alternatives":["Under ₹5,000","₹5,000–₹15,000","₹15,000–₹30,000","Other range"]},
-  "professional": {"category":"design","question":"Which visual qualities would make it feel professional?","alternatives":["Minimal and restrained","Corporate and formal","Premium and editorial","Friendly and approachable"]},
-  "attractive": {"category":"design","question":"What visual direction do you prefer?","alternatives":["Minimal","Colorful","Elegant","Playful"]},
-  "fast": {"category":"performance","question":"What should feel fast, and what response time is acceptable?","alternatives":["Page loads under 2 seconds","Actions respond immediately","Optimize large media","Other measurable target"]}
+  "quickly": {
+    "category": "timeline",
+    "question": "What exact date or delivery window do you have in mind?",
+    "alternatives": [
+      "Within 2–3 days",
+      "Within one week",
+      "Within two weeks",
+      "A specific date"
+    ]
+  },
+  "asap": {
+    "category": "timeline",
+    "question": "What is the latest acceptable delivery date?",
+    "alternatives": [
+      "Today",
+      "Within 48 hours",
+      "Within one week",
+      "A specific date"
+    ]
+  },
+  "modern": {
+    "category": "design",
+    "question": "What does a modern look mean for this project?",
+    "alternatives": [
+      "Minimal and clean",
+      "Bold and expressive",
+      "Editorial and premium",
+      "Technology-focused"
+    ]
+  },
+  "user-friendly": {
+    "category": "usability",
+    "question": "Which user experience should be prioritized?",
+    "alternatives": [
+      "Simple navigation",
+      "Few steps to complete tasks",
+      "Accessible for beginners",
+      "Mobile-first experience"
+    ]
+  },
+  "affordable": {
+    "category": "budget",
+    "question": "What budget range should we stay within?",
+    "alternatives": [
+      "Share a fixed budget",
+      "Share a minimum and maximum",
+      "Request an estimate first"
+    ]
+  },
+  "professional": {
+    "category": "design",
+    "question": "Which visual qualities would make it feel professional?",
+    "alternatives": [
+      "Minimal and restrained",
+      "Corporate and formal",
+      "Premium and editorial",
+      "Friendly and approachable"
+    ]
+  },
+  "attractive": {
+    "category": "design",
+    "question": "What visual direction do you prefer?",
+    "alternatives": [
+      "Minimal",
+      "Colorful",
+      "Elegant",
+      "Playful"
+    ]
+  },
+  "fast": {
+    "category": "performance",
+    "question": "What should be fast, and what response time is acceptable?",
+    "alternatives": [
+      "Page loads under 2 seconds",
+      "Actions respond immediately",
+      "Large media loads progressively"
+    ]
+  },
+  "premium": {
+    "category": "design",
+    "question": "What should 'premium' mean visually for this project?",
+    "alternatives": [
+      "Minimal typography and restrained colours",
+      "Editorial layouts and generous spacing",
+      "High-end product photography",
+      "Detailed motion and interaction"
+    ]
+  },
+  "simple": {
+    "category": "usability",
+    "question": "Which parts should feel simple, and what should users be able to do easily?",
+    "alternatives": [
+      "Simple navigation",
+      "Short forms",
+      "Few steps per task",
+      "Clear labels and instructions"
+    ]
+  },
+  "easy": {
+    "category": "usability",
+    "question": "What task should be easy for the intended user?",
+    "alternatives": [
+      "Finding information",
+      "Completing checkout",
+      "Creating an account",
+      "Managing an order"
+    ]
+  },
+  "clean": {
+    "category": "design",
+    "question": "What does a clean visual style mean for this project?",
+    "alternatives": [
+      "Minimal layout",
+      "Limited colour palette",
+      "Clear typography hierarchy",
+      "More whitespace"
+    ]
+  },
+  "scalable": {
+    "category": "technical",
+    "question": "What scale should the solution support initially and in the future?",
+    "alternatives": [
+      "Expected users at launch",
+      "Expected monthly growth",
+      "Concurrent users",
+      "Data or traffic volume"
+    ]
+  },
+  "secure": {
+    "category": "technical",
+    "question": "Which security requirements should be included?",
+    "alternatives": [
+      "Role-based access",
+      "Multi-factor authentication",
+      "Encryption in transit and at rest",
+      "Audit logs"
+    ]
+  },
+  "high-quality": {
+    "category": "quality",
+    "question": "How will quality be evaluated for this deliverable?",
+    "alternatives": [
+      "Acceptance checklist",
+      "Performance target",
+      "Visual review",
+      "Content accuracy"
+    ]
+  },
+  "beautiful": {
+    "category": "design",
+    "question": "Which visual references or design qualities do you consider beautiful?",
+    "alternatives": [
+      "Minimal",
+      "Playful",
+      "Editorial",
+      "Bold and expressive"
+    ]
+  }
 }

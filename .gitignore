@@ -1,25 +1,32 @@
-
-# Dependencies
-frontend/node_modules/
-frontend/dist/
-
-# Python
-backend/.venv/
-backend/__pycache__/
+# Python environments and cache
+.venv/
+venv/
+env/
+**/.venv/
+**/venv/
+__pycache__/
 **/__pycache__/
-*.pyc
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
 
-# Environment variables
+# Node dependencies and build output
+node_modules/
+**/node_modules/
+frontend/dist/
+**/dist/
+
+# Secrets and local configuration
 .env
 .env.*
 !.env.example
 
-# IDE
+# IDE and OS files
 .vscode/
 .idea/
-.venv
-# OS
 .DS_Store
 Thumbs.db
 
-.venv/
+# Local logs
+*.log

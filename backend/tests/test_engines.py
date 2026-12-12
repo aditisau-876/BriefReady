@@ -87,7 +87,8 @@ def test_ml_mode_adds_exact_quote_suggestions():
     item = next(x for x in data["items"] if x["field"] == "design_preference")
     assert item["evidence"]["quote"] == "I prefer a minimalist design."
     assert item["validation"] == "passed"
-    assert item["status"] == "unclear"
+    # Explicit deterministic preference phrasing is safe to confirm when its quote passes.
+    assert item["status"] == "confirmed"
 
 def test_health_reports_bundled_ml_model():
     response = client.get("/health")
@@ -102,3 +103,123 @@ def test_default_analysis_mode_uses_bundled_ml():
     assert response.status_code == 200
     assert response.json()["mode"] == "ml"
     assert any(x["field"] == "design_preference" for x in response.json()["items"])
+
+
+def test_mobile_app_project_type_alias_is_recognized():
+    from app.engines.rules_engine import detect_project_type
+    assert detect_project_type("A mobile app", "app") == "mobile_app"
+
+def test_rules_capture_common_exclusion_variants():
+    text = "Please don't want a login system and avoid popups."
+    items = extract_with_rules(text, "website")
+    exclusions = [x.value.lower() for x in items if x.field == "explicit_exclusions"]
+    assert any("login system" in x for x in exclusions)
+    assert any("popups" in x for x in exclusions)
+
+def test_reply_merge_refreshes_gap_state_after_deadline_answer():
+    unresolved = [{
+        "id": "gap_deadline", "category": "gap", "field": "deadline",
+        "value": "Deadline not specified", "status": "missing",
+        "evidence": {"quote": "", "source": "none"},
+        "validation": "missing_evidence", "blocking": True
+    }]
+    response = client.post("/api/reply/merge", json={
+        "original_text": "I need a website.",
+        "reply_text": "Please deliver by Friday.",
+        "unresolved_items": unresolved,
+        "existing_items": []
+    })
+    assert response.status_code == 200
+    data = response.json()
+    assert any(x["field"] == "deadline" and x["status"] == "settled" for x in data["gaps"])
+    assert data["updated_items"][0]["evidence"]["source"] == "client_reply"
+    assert data["brief"]["confirmed_requirements"]
+
+def test_reply_merge_returns_refreshed_analysis_collections():
+    response = client.post("/api/reply/merge", json={
+        "original_text": "I need a website.",
+        "reply_text": "The budget is ₹20,000.",
+        "unresolved_items": [],
+        "existing_items": []
+    })
+    assert response.status_code == 200
+    data = response.json()
+    assert "gaps" in data and "readiness" in data and "brief" in data and "questions" in data
+
+def test_extract_endpoint_supports_ml_mode():
+    response = client.post("/api/extract", json={
+        "text": "I prefer a minimalist design.",
+        "mode": "ml"
+    })
+    assert response.status_code == 200
+    assert "items" in response.json()
+
+
+def test_readiness_counts_blocking_decisions_not_all_checklist_items():
+    from app.schemas.common import GapItem
+    from app.engines.readiness_engine import calculate_readiness
+    result = calculate_readiness([
+        GapItem(field="deadline", label="Deadline", status="settled", blocking=True),
+        GapItem(field="budget", label="Budget", status="missing", blocking=True),
+        GapItem(field="style", label="Style", status="missing", blocking=False),
+    ])
+    assert result.total == 2
+    assert result.settled == 1
+    assert result.percentage == 50
+
+def test_reply_merge_maps_ml_timeline_field_to_deadline_gap():
+    unresolved = [{
+        "id": "ml_deadline", "category": "timeline", "field": "timeline",
+        "value": "by next Friday", "status": "unclear",
+        "evidence": {"quote": "by next Friday", "source": "original_request"},
+        "validation": "passed", "blocking": True
+    }, {
+        "id": "gap_deadline", "category": "gap", "field": "deadline",
+        "value": "Deadline not specified", "status": "missing",
+        "evidence": {"quote": "", "source": "none"},
+        "validation": "missing_evidence", "blocking": True
+    }]
+    response = client.post("/api/reply/merge", json={
+        "original_text": "I need a website.",
+        "reply_text": "Please deliver by Friday.",
+        "unresolved_items": unresolved,
+        "existing_items": [unresolved[0]]
+    })
+    assert response.status_code == 200
+    data = response.json()
+    assert any(x["field"] == "deadline" and x["status"] == "settled" for x in data["gaps"])
+    assert not any(
+        x.get("item", {}).get("id") == "gap_deadline"
+        for x in data["unchanged_items"]
+    )
+
+
+def test_potential_scope_conflict_is_flagged_without_auto_resolving():
+    response = client.post("/api/analyze", json={
+        "text": "I need a login system. I do not need a login system.",
+        "project_type": "website",
+        "mode": "rules"
+    })
+    assert response.status_code == 200
+    data = response.json()
+    assert any("Potential scope conflict" in warning for warning in data["warnings"])
+    # The conflict is surfaced for human clarification; it is not silently decided.
+    assert any(item["field"] == "explicit_exclusions" for item in data["items"])
+
+
+def test_rules_capture_explicit_preference_for_reply_merge():
+    items = extract_with_rules("I prefer a minimalist design.", "website")
+    assert any(x.field == "design_preference" and x.validation == "pending" for x in items)
+
+def test_no_login_phrase_is_detected_as_exclusion():
+    items = extract_with_rules("No login system is required.", "website")
+    assert any(x.field == "explicit_exclusions" for x in items)
+
+
+def test_website_feature_statement_settles_functionality_gap():
+    text = "I need a website with a product catalogue."
+    items = extract_with_rules(text, "website")
+    validate_items(text, items)
+    gaps = detect_gaps("website", items)
+    functionality = next(g for g in gaps if g.field == "functional_requirements")
+    assert functionality.status == "settled"

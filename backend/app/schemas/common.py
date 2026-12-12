@@ -20,7 +20,7 @@ class RequirementItem(APIModel):
     value: str
     status: Status
     evidence: Evidence = Field(default_factory=Evidence)
-    validation: Literal["pending", "passed", "missing_evidence", "quote_not_found", "not_applicable"] = "pending"
+    validation: Literal["pending", "passed", "missing_evidence", "quote_not_found", "value_not_found", "not_applicable"] = "pending"
     blocking: bool = False
     confidence: float | None = Field(default=None, ge=0, le=1)
 

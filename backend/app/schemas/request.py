@@ -2,7 +2,7 @@ from pydantic import Field, field_validator
 from .common import APIModel, Mode, Tone, Language
 
 class AnalyzeRequest(APIModel):
-    text: str = Field(min_length=1)
+    text: str = Field(min_length=1, max_length=100000)
     project_type: str = "auto"
     tone: Tone = "professional"
     language: Language = "English"
@@ -22,9 +22,10 @@ class GenerateBriefRequest(APIModel):
     project_type: str = "general"
 
 class ReplyMergeRequest(APIModel):
-    original_text: str = Field(min_length=1)
-    reply_text: str = Field(min_length=1)
+    original_text: str = Field(min_length=1, max_length=100000)
+    reply_text: str = Field(min_length=1, max_length=100000)
     unresolved_items: list[dict] = Field(default_factory=list)
+    existing_items: list[dict] = Field(default_factory=list)
     tone: Tone = "professional"
     language: Language = "English"
     mode: Mode = "ml"

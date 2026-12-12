@@ -7,3 +7,21 @@
 @media(max-width:380px){.page-heading h1{font-size:19px}.analysis-controls{grid-template-columns:1fr}.stats-grid{grid-template-columns:1fr 1fr}.stat-card:last-child{grid-column:1/-1}.readiness-foot{flex-wrap:wrap}.readiness-label{margin-left:0!important}.merge-flow{gap:4px}.merge-step b{font-size:6px}}
 
 .brief-edit-field{display:block;width:100%;resize:vertical;border:1px solid #eceef4;border-radius:6px;padding:7px 8px;font:10px/1.6 "DM Sans";color:#656b7f;background:#fcfcfe;outline:none;margin:5px 0}.brief-edit-field:focus{border-color:#a69df0;box-shadow:0 0 0 3px #7668db12}
+
+/* Brief export actions */
+.button-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+@media (max-width: 640px) {
+  .button-row {
+    width: 100%;
+    justify-content: stretch;
+  }
+  .button-row > button {
+    flex: 1 1 auto;
+  }
+}

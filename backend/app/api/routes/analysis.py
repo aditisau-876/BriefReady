@@ -1,3 +1,4 @@
+import logging
 from fastapi import APIRouter, HTTPException
 from app.core.config import get_settings
 from app.schemas.request import AnalyzeRequest, GenerateBriefRequest
@@ -6,6 +7,7 @@ from app.schemas.common import RequirementItem, GapItem
 from app.services.analysis_service import analyze
 from app.services.brief_service import build_brief
 from app.engines.evidence_validator import validate_items
+logger = logging.getLogger(__name__)
 router=APIRouter(prefix="/api",tags=["analysis"])
 def _check_size(text: str):
     limit=get_settings().max_input_chars
@@ -14,7 +16,9 @@ def _check_size(text: str):
 async def analyze_route(request: AnalyzeRequest):
     _check_size(request.text)
     try: return await analyze(request.text,request.project_type,request.mode)
-    except Exception as exc: raise HTTPException(status_code=500,detail="Analysis failed. Check the backend logs.") from exc
+    except Exception as exc:
+        logger.exception("BriefReady analysis failed")
+        raise HTTPException(status_code=500, detail="Analysis failed. Check the backend logs.") from exc
 @router.post("/extract")
 async def extract_route(request: AnalyzeRequest):
     _check_size(request.text)
@@ -22,6 +26,7 @@ async def extract_route(request: AnalyzeRequest):
     return {"project_type":result.project_type,"summary":result.summary,"items":result.items,"warnings":result.warnings}
 @router.post("/brief/generate")
 async def brief_route(request: GenerateBriefRequest):
+    _check_size(request.source_text)
     try:
         items=[RequirementItem.model_validate(x) for x in request.items]
         gaps=[GapItem.model_validate(x) for x in request.gaps]

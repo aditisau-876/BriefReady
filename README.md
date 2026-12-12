@@ -1,29 +1,67 @@
 # BriefReady
 
-**Evidence-first client brief analysis for freelancers, students, and small teams.**
+**Never guess the brief.**
 
-BriefReady turns an unstructured client request into a reviewable project brief. It separates explicit, source-backed information from unclear details and missing decisions. Its central rule is simple: **do not silently invent a client requirement.**
+BriefReady turns unstructured client requests from chats, emails, and DMs into a reviewable project brief. It separates source-backed statements from unclear details and missing decisions so freelancers, small agencies, and students can clarify scope before quoting or starting work.
 
-The project is a React + Vite frontend and a FastAPI backend. The backend bundles a small supervised text-classification model and combines it with deterministic extraction rules and exact-quote validation. The default ML workflow does not call a paid LLM API and does not require a GPU or database.
+Its core principle is:
 
-## Core capabilities
+> Every confirmed fact must be traceable to the client's words. Unclear details remain unresolved. Suggested options are never silently inserted into the brief.
 
-- **Hybrid ML + Rules analysis:** classifies client statements into budget, constraint, context, deadline, exclusion, feature, preference, question, or vague.
-- **Evidence-first extraction:** each emitted item carries a literal quote from the supplied client message.
-- **Evidence validation:** quotes are checked against the original source text. ML-only suggestions remain unclear until reviewed.
-- **Assumption Firewall:** unconfirmed details are kept separate from validated confirmed requirements.
-- **Decision-gap checklist:** project-type packs identify decisions that still need answers.
-- **Vague-term translator:** flags underspecified terms and suggests clarification questions.
-- **Readiness indicator:** summarises how many checklist decisions have been settled.
-- **Reply Merge:** lets a user paste a client's reply and maps explicit answers to unresolved fields.
-- **Brief editor:** presents confirmed items, unresolved items, and the decision checklist in a copyable project brief.
-- **Fallback mode:** rules-only analysis remains available if the bundled classifier cannot load.
+## What it does
 
-## What the ML model is—and is not
+- **Hybrid ML + Rules analysis:** a bundled CPU-friendly text classifier suggests categories while deterministic rules capture structured details.
+- **Evidence-Lock:** every extracted item carries an exact quote copied from the original request or client reply.
+- **Evidence validation:** the backend verifies that each quote is a literal substring of the corresponding source text. Invalid or absent quotes are downgraded to unclear.
+- **Assumption Firewall:** only confirmed items with passed evidence validation appear as confirmed brief requirements.
+- **Decision-gap packs:** project-specific checklists surface missing decisions for websites, mobile apps, logos, videos, content writing, and general projects.
+- **Vague-term translator:** flags terms such as “modern”, “premium”, “quickly”, and “user-friendly”, then offers clarification prompts.
+- **Potential scope-conflict warnings:** highlights when one statement appears to request a capability while another excludes it. Conflicts are surfaced for human review, never auto-resolved.
+- **Readiness gate:** reports the proportion of blocking decisions settled.
+- **Clarification questions:** generates questions from open checklist items and vague terms.
+- **Reply Merge:** extracts explicit answers from a pasted client reply, preserves reply provenance, and refreshes the brief, gaps, questions, and readiness result.
+- **Markdown export:** copy or download the generated brief as a `.md` file.
+- **Fallback mode:** deterministic Rules mode remains available if the model artifact cannot load.
 
-The bundled artifact at `backend/app/models/briefready_classifier.joblib` is a supervised text classifier built with word/character TF-IDF features and LinearSVC. It predicts one category for a statement. It is **not** a generative language model and does not independently write project specifications.
+## The model
 
-The extraction pipeline splits input into clauses where possible, uses the classifier to suggest categories, and retains deterministic rules for structured details. A single clause can contain multiple intents, and the current single-label classifier cannot guarantee that every intent in every complex sentence will be found. The model's internal benchmark is not a promise of real-world accuracy; it must be evaluated against independently authored, anonymised client messages.
+The backend bundles `backend/app/models/briefready_classifier.joblib`, a supervised text classifier using word/character TF-IDF features and LinearSVC.
+
+It is:
+- A small, local inference artifact.
+- CPU-compatible; no GPU or hosted inference API is needed.
+- Loaded from the repository at backend startup/on first prediction.
+- A single-label statement classifier, not a generative LLM.
+
+The classifier suggests a category; it does not prove that a sentence is true or complete. Rule extraction and exact-quote validation remain separate. Complex clauses can contain multiple intents, and the current classifier cannot guarantee complete multi-label extraction from every sentence.
+
+The model's internal held-out benchmark is not a guarantee of real-world accuracy. Evaluate against independently authored, anonymised client messages before making public accuracy claims.
+
+## Architecture
+
+```text
+React + Vite frontend
+        |
+        | HTTP / JSON
+        v
+FastAPI backend
+        |
+        +--> Deterministic rules engine
+        |
+        +--> Bundled TF-IDF + LinearSVC classifier
+        |
+        +--> Exact-quote evidence validator
+        |
+        +--> Vague-term + conflict detection
+        |
+        +--> Project decision packs
+        |
+        +--> Questions + readiness + brief builder
+        |
+        +--> Reply Merge
+```
+
+The default analysis mode is `ml` (hybrid ML + Rules). `rules` mode is available as a deterministic fallback. `ai` mode is optional and requires an OpenAI-compatible provider; it is not required for the normal product flow.
 
 ## Repository structure
 
@@ -37,8 +75,10 @@ BriefReady/
 │   ├── requirements.txt
 │   ├── app/
 │   │   ├── api/routes/
-│   │   ├── core/
+│   │   ├── core/config.py
 │   │   ├── data/
+│   │   │   ├── decision_packs.json
+│   │   │   └── vague_lexicon.json
 │   │   ├── engines/
 │   │   ├── models/briefready_classifier.joblib
 │   │   ├── schemas/
@@ -54,20 +94,18 @@ BriefReady/
 
 ## Requirements
 
-- Python 3.12 (selected in `backend/.python-version`)
-- Node.js 22.16.0 or newer (selected in `frontend/.node-version`)
+- Python 3.12
+- Node.js 22.16.0 or compatible newer 22.x release
 - npm
 - Git (for deployment)
 
-No database is configured in this MVP. Frontend state is session-only and is not persisted after the browser session/reload. No external AI credentials are needed for the default `ml` mode.
+No database or user account system is configured. The current frontend keeps work in browser memory for the active session; refreshing or closing the page clears it. The backend does not intentionally persist pasted client messages. Do not submit confidential client material unless your deployment's privacy and data-handling requirements have been reviewed.
 
 ## Run locally on Windows 11
 
-### 1. Clone or extract the repository
+Open the project root in VS Code. Use two terminals.
 
-Open the project root in VS Code. Use two terminals: one for the backend and one for the frontend.
-
-### 2. Start the backend
+### 1. Backend
 
 ```powershell
 cd backend
@@ -79,17 +117,16 @@ Copy-Item .env.example .env
 uvicorn app.main:app --reload --port 8000
 ```
 
-Backend URLs:
-
+Backend endpoints:
 - API root: `http://127.0.0.1:8000/`
 - Health: `http://127.0.0.1:8000/health`
 - Swagger docs: `http://127.0.0.1:8000/docs`
 
-The health response should include `ml_model_available: true` when the bundled artifact loads successfully.
+The health response should include `"ml_model_available": true`.
 
-### 3. Start the frontend
+### 2. Frontend
 
-In a second terminal, from the repository root:
+In a second terminal:
 
 ```powershell
 cd frontend
@@ -98,144 +135,185 @@ Copy-Item .env.example .env
 npm run dev
 ```
 
-Open the Vite URL printed in the terminal, usually `http://localhost:5173`.
+Open the Vite URL, usually `http://localhost:5173`.
 
-`frontend/.env` should contain:
+`frontend/.env`:
 
 ```env
 VITE_API_BASE_URL=http://127.0.0.1:8000
 ```
 
-If you change this value, restart the Vite dev server.
+Restart Vite after changing environment variables.
 
 ## API overview
 
 | Method | Endpoint | Purpose |
 |---|---|---|
-| GET | `/` | API information |
-| GET | `/health` | Backend and model health |
-| POST | `/api/analyze` | Full analysis: items, gaps, vague terms, questions, readiness and brief |
-| POST | `/api/extract` | Extracted project type, summary, items and warnings |
-| POST | `/api/brief/generate` | Validate supplied evidence and build a brief |
-| POST | `/api/reply/merge` | Merge a pasted client reply into unresolved items |
+| `GET` | `/` | API information |
+| `GET` | `/health` | API and model availability |
+| `POST` | `/api/analyze` | Full analysis: items, gaps, questions, readiness and brief |
+| `POST` | `/api/extract` | Extract items and summary |
+| `POST` | `/api/brief/generate` | Validate submitted evidence and build a brief |
+| `POST` | `/api/reply/merge` | Merge client reply and return refreshed analysis state |
 
-Example `/api/analyze` request:
+### Example analysis request
 
 ```json
 {
   "text": "I need a website for my bakery with 4 pages. I prefer a minimalist design, but I do not need a login system. Please deliver by Friday.",
-  "project_type": "auto",
+  "project_type": "website",
   "mode": "ml"
 }
 ```
 
-Supported analysis modes:
+Supported `project_type` values:
+- `auto`
+- `website`
+- `mobile_app`
+- `logo`
+- `video`
+- `content_writing`
+- `general`
 
-- `ml` (default): bundled classifier + deterministic rules + quote validation.
+The frontend's mobile-app selection maps to `mobile_app`. The backend also accepts common aliases such as `app`.
+
+Supported modes:
+- `ml`: bundled classifier + deterministic rules + evidence validation (default).
 - `rules`: deterministic extraction only.
-- `ai`: optional OpenAI-compatible provider configured with `AI_BASE_URL`, `AI_API_KEY`, and `AI_MODEL`; when unavailable, the backend falls back to the local ML/rules pipeline and returns a warning.
+- `ai`: optional configured external provider; falls back to the local hybrid path if unavailable and returns a warning.
 
-## Run backend tests
+### Reply Merge
 
-From the `backend/` directory with its virtual environment active:
+`POST /api/reply/merge` accepts:
+- `original_text`
+- `reply_text`
+- `unresolved_items`
+- `existing_items`
+
+The response includes updated items plus refreshed `gaps`, `questions`, `readiness`, and `brief`, so the frontend can replace stale analysis state. Reply evidence is labelled `client_reply`.
+
+## Tests and quality checks
+
+From `backend/` with the virtual environment active:
 
 ```powershell
 python -m pytest -q
 ```
 
+The current backend test suite contains 29 tests covering:
+- Health endpoint and model availability.
+- Default ML and rules modes.
+- Exact quote and displayed-value traceability; fabricated or paraphrased values are downgraded.
+- ML prediction on unseen wording.
+- Negation/exclusion handling.
+- Project-type aliases.
+- Readiness calculation.
+- Reply Merge updates, field matching, and refreshed gap state.
+- Potential scope-conflict warnings and human-review safeguards.
+
+The frontend JSX/JavaScript files passed a syntax parse during this update. A full `npm ci`/Vite production build could not be completed in the build environment because dependency installation timed out; run `npm ci && npm run build` locally before release.
+
 ## Deploy on Render
 
-Deploy the frontend and backend as **two separate Render services** connected to the same Git repository. Render's dashboard supports a root directory for monorepos, so each service can build from its own subfolder. See the official [FastAPI deployment guide](https://render.com/docs/deploy-fastapi), [Static Sites guide](https://render.com/docs/static-sites), and [first-deploy guide](https://render.com/docs/your-first-deploy).
+Deploy the backend as a Web Service and the frontend as a Static Site from the same Git repository.
 
-### A. Deploy the backend API
+### A. Backend Web Service
 
-1. Push the complete repository to GitHub/GitLab/Bitbucket.
+1. Push the repository to GitHub.
 2. In Render, choose **New → Web Service** and connect the repository.
-3. Configure:
+3. Set:
 
-   | Setting | Value |
-   |---|---|
-   | Name | `briefready-api` (or your choice) |
-   | Runtime | Python 3 |
-   | Root Directory | `backend` |
-   | Build Command | `pip install -r requirements.txt` |
-   | Start Command | `uvicorn app.main:app --host 0.0.0.0 --port $PORT` |
-   | Health Check Path | `/health` |
+| Setting | Value |
+|---|---|
+| Name | `briefready-api` |
+| Runtime | Python |
+| Root Directory | `backend` |
+| Build Command | `pip install -r requirements.txt` |
+| Start Command | `uvicorn app.main:app --host 0.0.0.0 --port $PORT` |
+| Health Check Path | `/health` |
 
-4. Add these environment variables in Render:
+4. Add environment variables:
 
-   | Key | Value |
-   |---|---|
-   | `APP_NAME` | `BriefReady` |
-   | `APP_ENV` | `production` |
-   | `DEBUG` | `false` |
-   | `CORS_ORIGINS` | `https://YOUR-FRONTEND.onrender.com` |
-   | `MAX_INPUT_CHARS` | `15000` |
-   | `AI_PROVIDER` | `none` |
+| Key | Value |
+|---|---|
+| `APP_NAME` | `BriefReady` |
+| `APP_ENV` | `production` |
+| `DEBUG` | `false` |
+| `CORS_ORIGINS` | `https://YOUR-FRONTEND.onrender.com` |
+| `MAX_INPUT_CHARS` | `15000` |
+| `AI_PROVIDER` | `none` |
 
-   Replace the CORS value after you know the frontend's final Render URL. Do not add a trailing slash. If you also want local development to work against the deployed API, use a comma-separated list such as `https://YOUR-FRONTEND.onrender.com,http://localhost:5173`.
+5. Deploy and open `https://YOUR-API.onrender.com/health`. Confirm the response says `status: ok` and `ml_model_available: true`.
 
-5. Deploy. When it is live, open `https://YOUR-API.onrender.com/health`. Confirm that the response reports `status: ok` and `ml_model_available: true`.
+The model artifact must remain committed at `backend/app/models/briefready_classifier.joblib`. Do not put it in `.gitignore`.
 
-The `.python-version` file in `backend/` selects Python 3.12. Keep the model artifact in Git at `backend/app/models/briefready_classifier.joblib`; it is loaded from that file at runtime.
-
-### B. Deploy the frontend
+### B. Frontend Static Site
 
 1. In Render, choose **New → Static Site** and connect the same repository.
-2. Configure:
+2. Set:
 
-   | Setting | Value |
-   |---|---|
-   | Name | `briefready-frontend` (or your choice) |
-   | Root Directory | `frontend` |
-   | Build Command | `npm ci && npm run build` |
-   | Publish Directory | `dist` |
+| Setting | Value |
+|---|---|
+| Name | `briefready-frontend` |
+| Root Directory | `frontend` |
+| Build Command | `npm ci && npm run build` |
+| Publish Directory | `dist` |
 
-3. Add this environment variable:
+3. Add:
 
-   | Key | Value |
-   |---|---|
-   | `VITE_API_BASE_URL` | `https://YOUR-API.onrender.com` |
+| Key | Value |
+|---|---|
+| `VITE_API_BASE_URL` | `https://YOUR-API.onrender.com` |
 
-   Replace the value with the actual backend URL from step A. Vite reads this variable at build time, so save it and trigger a new deploy after changing it.
+4. Deploy. Copy the actual frontend URL.
+5. Return to the backend service's Environment settings and set `CORS_ORIGINS` to the exact frontend origin. Save and redeploy the backend.
 
-4. Deploy the static site. Copy its final `https://YOUR-FRONTEND.onrender.com` URL.
-5. Return to the backend Web Service → Environment and set `CORS_ORIGINS` to that exact frontend origin. Save and redeploy the backend.
-
-### C. Verify the deployed app
+### C. Deployment verification
 
 1. Open the frontend URL.
-2. Confirm the API health indicator loads.
-3. Analyse a new client request in `Hybrid ML + Rules` mode.
-4. Check that the response contains source quotes and that ML-only suggestions remain under review rather than being treated as confirmed facts.
-5. Test Reply Merge with a client reply.
+2. Confirm the backend connection indicator is online.
+3. Submit a new client request in Hybrid ML + Rules mode.
+4. Check that evidence quotes are exact and ML-only suggestions remain unresolved.
+5. Test a request containing a potential contradiction.
+6. Test Reply Merge and verify that the brief and readiness score refresh.
+7. Download the Markdown brief.
 
-### Free-tier note
+### Free hosting note
 
-Render currently offers free deployment options for web services and static sites, but free web services spin down after 15 minutes without inbound traffic and may take time to start again on the next request. Free compute also has resource and usage limits. This app avoids paid model inference, but free hosting does not mean guaranteed always-on uptime or unlimited traffic. Check Render's current [free instance limitations](https://render.com/docs/your-first-deploy) before a demo or judging session.
+The default ML workflow avoids paid model APIs and GPU inference. Hosting still depends on Render's current free-tier CPU, RAM, usage, and cold-start limits. Free web services may sleep after inactivity and take time to wake. Confirm the current Render plan limits before a public demo.
 
 ## Environment variables
 
-### Backend (`backend/.env`)
+### Backend
 
 | Variable | Purpose |
 |---|---|
 | `APP_NAME` | API display name |
 | `APP_ENV` | Environment label |
-| `DEBUG` | FastAPI debug flag |
+| `DEBUG` | Debug flag |
 | `CORS_ORIGINS` | Comma-separated allowed frontend origins |
-| `MAX_INPUT_CHARS` | Maximum accepted client-message length |
-| `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL` | Optional external AI provider; not needed for local ML mode |
-| `AI_TIMEOUT_SECONDS` | Optional AI request timeout |
+| `MAX_INPUT_CHARS` | Maximum request text length |
+| `AI_BASE_URL` | Optional OpenAI-compatible API base URL |
+| `AI_API_KEY` | Optional provider key; keep secret |
+| `AI_MODEL` | Optional provider model name |
+| `AI_TIMEOUT_SECONDS` | Optional provider timeout |
 
-### Frontend (`frontend/.env`)
+### Frontend
 
 | Variable | Purpose |
 |---|---|
-| `VITE_API_BASE_URL` | Backend API origin; embedded at frontend build time |
+| `VITE_API_BASE_URL` | Backend origin embedded at build time |
 
-Never commit `.env`, API keys, or virtual environments. The trained `.joblib` model is an application runtime asset and should remain in the repository.
+Never commit `.env` files, API keys, virtual environments, or `node_modules`. The `.joblib` classifier is a required runtime asset and must remain in the repository.
 
-## Project status and limitations
+## Current limitations / next development steps
 
-This repository includes the frontend and backend source, bundled model, configuration examples, and backend tests. Before a public release, complete a fresh frontend production build, test the deployed frontend/backend together, evaluate the model on an independent real-world challenge set, and review privacy/security requirements for the intended users. The current application does not have user accounts, database persistence, client integrations, or guaranteed multi-label extraction for complex clauses.
+- The classifier is single-label. A sentence containing several independent intents may need multi-label or better clause-level handling.
+- Rules and model suggestions are conservative; indirect phrasing may remain unresolved.
+- Reply Merge currently updates fields it can match to explicit deterministic extraction patterns. Some checklist answers may remain unresolved for manual review.
+- There is no authentication, API rate limiting, database persistence, collaboration, or cross-device project history. Do not expose confidential client data through a public deployment until appropriate access controls and privacy review are added.
+- No external email/WhatsApp integration is configured.
+- The optional external AI mode is not needed for the default workflow.
+- Run an independent real-world challenge evaluation before publishing model accuracy claims.
+
+BriefReady is designed to help people clarify client scope, not replace client confirmation or professional judgement.

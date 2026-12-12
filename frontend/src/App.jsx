@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
-  Activity, ArrowDown, ArrowRight, BadgeCheck, BookOpen, Check, CheckCircle2,
+  Activity, ArrowDown, ArrowRight, BadgeCheck, BookOpen, Check, CheckCircle2, Download,
   ChevronDown, CircleHelp, Clipboard, ClipboardCheck, Clock3, Copy, FileText,
   Fingerprint, Flag, HelpCircle, Layers3, LockKeyhole, MessageCircle, PanelLeft,
   Plus, RefreshCw, Send, ShieldCheck, Sparkles, Target, Upload, WandSparkles,
@@ -19,7 +19,6 @@ function App() {
   const [projectType, setProjectType] = useState("auto");
   const [mode, setMode] = useState("ml");
   const [tone, setTone] = useState("professional");
-  const [language, setLanguage] = useState("English");
   const [analysis, setAnalysis] = useState(null);
   const [health, setHealth] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -53,7 +52,7 @@ function App() {
     if (!source.trim()) { setError("Paste the client's request first."); return; }
     setLoading(true); setError(""); setMergeResult(null);
     try {
-      const result = await api.analyze({ text: source, project_type: projectType, mode, tone, language });
+      const result = await api.analyze({ text: source, project_type: projectType, mode, tone });
       setAnalysis(result); setEditedTitle(result.brief?.title || ""); setBriefEdits({});
       setActiveView("overview"); setActiveTab("confirmed");
     } catch (e) { setError(e.message); }
@@ -64,14 +63,42 @@ function App() {
     if (!reply.trim() || !analysis) return;
     setMerging(true); setError("");
     try {
-      const unresolved = [...(analysis.brief?.to_be_confirmed || []), ...(analysis.items || []).filter(x => x.status !== "confirmed")];
-      const unique = [...new Map(unresolved.map(x => [x.id, x])).values()];
-      const result = await api.merge({ original_text: source, reply_text: reply, unresolved_items: unique, tone, language, mode });
+      const extractedUnresolved = [
+        ...(analysis.brief?.to_be_confirmed || []),
+        ...(analysis.items || []).filter(x => x.status !== "confirmed" || x.validation !== "passed")
+      ];
+      const gapPlaceholders = (analysis.gaps || [])
+        .filter(g => g.status !== "settled")
+        .map(g => ({
+          id: `gap_${g.field}`,
+          category: "gap",
+          field: g.field,
+          value: `${g.label} not specified`,
+          status: "missing",
+          evidence: { quote: "", source: "none" },
+          validation: "missing_evidence",
+          blocking: Boolean(g.blocking)
+        }));
+      const unique = [...new Map(
+        [...extractedUnresolved, ...gapPlaceholders].map(x => [x.id, x])
+      ).values()];
+      const result = await api.merge({
+        original_text: source,
+        reply_text: reply,
+        unresolved_items: unique,
+        existing_items: analysis.items || [],
+        tone, mode
+      });
       setMergeResult(result);
-      const updatedIds = new Set((result.updated_items || []).map(x => x.id));
-      const nextItems = [...(analysis.items || []).filter(x => !updatedIds.has(x.id)), ...(result.updated_items || [])];
-      const next = { ...analysis, items: nextItems };
-      setAnalysis(next);
+      setBriefEdits({});
+      setAnalysis(prev => ({
+        ...prev,
+        items: result.items || prev.items,
+        gaps: result.gaps || prev.gaps,
+        questions: result.questions || prev.questions,
+        readiness: result.readiness || prev.readiness,
+        brief: result.brief || prev.brief
+      }));
       setActiveView("changes");
     } catch (e) { setError(e.message); }
     finally { setMerging(false); }
@@ -80,12 +107,15 @@ function App() {
   const makeBriefText = () => {
     if (!analysis) return "";
     const lines = [`# ${briefTitle}`, "", `**Project type:** ${typeLabel(analysis.project_type)}`, "", "## Confirmed requirements"];
-    (analysis.brief?.confirmed_requirements || confirmed).forEach(x => lines.push(`- **${typeLabel(x.field)}:** ${briefEdits[x.id] ?? x.value} — Evidence: “${x.evidence?.quote || ""}”`));
+    (analysis.brief?.confirmed_requirements || confirmed).forEach(x => {
+      const edited = briefEdits[x.id] !== undefined && briefEdits[x.id] !== x.value;
+      lines.push(`- **${typeLabel(x.field)}:** ${briefEdits[x.id] ?? x.value}${edited ? " (manually edited; not source-verified)" : ""} — Evidence: “${x.evidence?.quote || ""}”`);
+    });
     lines.push("", "## To be confirmed");
     (analysis.brief?.to_be_confirmed || unclear).forEach(x => lines.push(`- **${typeLabel(x.field)}:** To be confirmed${x.evidence?.quote ? ` — Context: “${x.evidence.quote}”` : ""}`));
     lines.push("", "## Open decisions");
     (analysis.gaps || []).filter(g => g.status !== "settled").forEach(g => lines.push(`- [ ] ${g.label}${g.blocking ? " (Blocking)" : ""}`));
-    lines.push("", "_AI-assisted. Verify before sending._");
+    lines.push("", "_Machine-assisted. Verify all details with the client before sending._");
     return lines.join("\n");
   };
   const makeQuestionsText = () => {
@@ -95,6 +125,17 @@ function App() {
   const copyText = async (text, label) => {
     try { await navigator.clipboard.writeText(text); setCopied(label); setTimeout(() => setCopied(""), 1800); }
     catch { setError("Clipboard access was blocked by your browser."); }
+  };
+  const downloadText = (text, filename, mime = "text/markdown;charset=utf-8") => {
+    const blob = new Blob([text], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = filename;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
   };
   const formatQuestions = () => {
     const q = makeQuestionsText();
@@ -122,7 +163,7 @@ function App() {
     </aside>
     {mobileNav && <div className="mobile-scrim" onClick={()=>setMobileNav(false)}/>}
     <main className="main-area">
-      <header className="topbar"><button className="menu-button" onClick={()=>setMobileNav(true)}><Menu size={19}/></button><div className="crumb">Workspace <span>/</span> <b>{nav.find(x=>x[0]===activeView)?.[1] || "Overview"}</b></div><div className="topbar-right"><span className="session-pill"><span/> Session only</span><button className="icon-button" title="Clear session" onClick={()=>{setSource("");setAnalysis(null);setMergeResult(null);setReply("");setError("");setBriefEdits({});}}><RefreshCw size={16}/></button><div className="avatar">BR</div></div></header>
+      <header className="topbar"><button className="menu-button" onClick={()=>setMobileNav(true)}><Menu size={19}/></button><div className="crumb">Workspace <span>/</span> <b>{nav.find(x=>x[0]===activeView)?.[1] || "Overview"}</b></div><div className="topbar-right"><span className="session-pill"><span/> Session only</span><button className="icon-button" title="Clear session" onClick={()=>{setSource("");setAnalysis(null);setMergeResult(null);setReply("");setError("");setBriefEdits({});setEditedTitle("");setActiveTab("confirmed");setActiveView("overview");}}><RefreshCw size={16}/></button><div className="avatar">BR</div></div></header>
       <div className="page-wrap">
         <section className="page-heading"><div><div className="eyebrow"><Sparkles size={13}/> EVIDENCE-LED PROJECT CLARITY</div><h1>{activeView==="overview"?"Turn vague requests into clear briefs.":activeView==="brief"?"Your project brief.":activeView==="questions"?"Close the decision gaps.":"Keep every client decision traceable."}</h1><p>{activeView==="overview"?"Extract only what the client actually said. Identify what is unclear, what is missing, and what to ask next.":activeView==="brief"?"A shareable brief built from verified client statements—not assumptions.":activeView==="questions"?"Prioritised questions help you get the answers before work begins.":"Paste the client's reply to update unresolved decisions and record what changed."}</p></div><div className="heading-badge"><ShieldCheck size={15}/> No invented facts</div></section>
 
@@ -132,11 +173,10 @@ function App() {
         {activeView==="overview" && <div className="workspace-grid">
           <section className="panel source-panel">
             <div className="panel-head"><div className="panel-title"><div className="panel-icon purple"><FileText size={17}/></div><div><h2>Client's original request</h2><p>Source text · read-only evidence reference</p></div></div><span className="source-lock"><LockKeyhole size={12}/> Source</span></div>
-            <div className="source-body"><textarea value={source} onChange={e=>setSource(e.target.value)} placeholder="Paste the client's WhatsApp message, email, or project request here..." spellCheck="false"/><div className="source-meta"><span>{source.length.toLocaleString()} characters</span><span>Max 15,000 characters (backend limit)</span></div></div>
-            <div className="analysis-controls"><div className="control-row"><label>Project type</label><select value={projectType} onChange={e=>setProjectType(e.target.value)}><option value="auto">Auto-detect</option><option value="website">Website</option><option value="app">Mobile / Web app</option><option value="logo">Logo / Branding</option><option value="video">Video</option><option value="content_writing">Content writing</option><option value="general">Other / General</option></select></div>
+            <div className="source-body"><textarea value={source} onChange={e=>{setSource(e.target.value);if(analysis){setAnalysis(null);setMergeResult(null);setBriefEdits({});setEditedTitle("");}}} placeholder="Paste the client's WhatsApp message, email, or project request here..." spellCheck="false"/><div className="source-meta"><span>{source.length.toLocaleString()} characters</span><span>Max 15,000 characters (backend limit)</span></div></div>
+            <div className="analysis-controls"><div className="control-row"><label>Project type</label><select value={projectType} onChange={e=>setProjectType(e.target.value)}><option value="auto">Auto-detect</option><option value="website">Website</option><option value="mobile_app">Mobile app</option><option value="logo">Logo / Branding</option><option value="video">Video</option><option value="content_writing">Content writing</option><option value="general">Other / General</option></select></div>
               <div className="control-row"><label>Analysis mode</label><select value={mode} onChange={e=>setMode(e.target.value)}><option value="ml">Hybrid ML + Rules</option><option value="rules">Rules-only fallback</option><option value="ai">Optional AI provider</option></select></div>
-              <div className="control-row"><label>Question tone</label><select value={tone} onChange={e=>setTone(e.target.value)}><option value="professional">Professional</option><option value="casual">Casual</option><option value="whatsapp">WhatsApp</option><option value="hinglish">Hinglish</option></select></div>
-              <div className="control-row"><label>Language</label><select value={language} onChange={e=>setLanguage(e.target.value)}><option>English</option><option>Hindi</option><option>Hinglish</option></select></div>
+              <div className="control-row"><label>Question tone</label><select value={tone} onChange={e=>setTone(e.target.value)}><option value="professional">Professional</option><option value="casual">Casual</option><option value="whatsapp">WhatsApp</option><option value="hinglish">Hinglish intro</option></select></div>
             </div>
             <button className="primary-button analyze-button" onClick={runAnalysis} disabled={loading || !source.trim()}>{loading?<><span className="spinner"/> Analysing request...</>:<><WandSparkles size={17}/> Analyse client request <ArrowRight size={16}/></>}</button>
             <div className="source-foot"><LockKeyhole size={12}/> Your pasted text is processed by your backend. This frontend does not save it.</div>
@@ -157,12 +197,12 @@ function App() {
 
         {activeView==="brief" && <section className="panel full-panel">
           {!analysis?<div className="empty-inline"><FileText size={25}/><h3>No brief generated yet</h3><p>Analyse a client request first to create an evidence-backed brief.</p><button className="primary-button" onClick={()=>setActiveView("overview")}>Go to analysis</button></div>:<>
-            <div className="panel-head"><div className="panel-title"><div className="panel-icon purple"><BookOpen size={17}/></div><div><h2>Editable project brief</h2><p>Only validated confirmed items appear as facts.</p></div></div><button className="secondary-button" onClick={()=>copyText(makeBriefText(),"brief")}>{copied==="brief"?<Check size={15}/>:<Copy size={15}/>} {copied==="brief"?"Copied":"Copy Markdown"}</button></div>
+            <div className="panel-head"><div className="panel-title"><div className="panel-icon purple"><BookOpen size={17}/></div><div><h2>Editable project brief</h2><p>Only validated confirmed items appear as facts.</p></div></div><div className="button-row"><button className="secondary-button" onClick={()=>copyText(makeBriefText(),"brief")}>{copied==="brief"?<Check size={15}/>:<Copy size={15}/>} {copied==="brief"?"Copied":"Copy Markdown"}</button><button className="secondary-button" onClick={()=>downloadText(makeBriefText(), "briefready-project-brief.md")}><Download size={15}/> Download .md</button></div></div>
             <div className="brief-editor"><div className="brief-document"><div className="doc-kicker">BRIEFREADY · PROJECT DOCUMENT</div><input className="brief-title-input" value={briefTitle} onChange={e=>setEditedTitle(e.target.value)}/><div className="doc-meta"><span>{typeLabel(analysis.project_type)}</span><span>Evidence-led brief</span><span>{new Date().toLocaleDateString()}</span></div>
-              <div className="doc-section"><h3><span className="section-dot green"/> Confirmed requirements</h3>{(analysis.brief?.confirmed_requirements || confirmed).length===0?<p className="doc-muted">No confirmed requirements. Do not treat unclear items as facts.</p>:(analysis.brief?.confirmed_requirements || confirmed).map((x,i)=><div className="doc-requirement" key={x.id}><b>{typeLabel(x.field)}</b><textarea className="brief-edit-field" rows="2" value={briefEdits[x.id] ?? x.value} onChange={e=>setBriefEdits(v=>({...v,[x.id]:e.target.value}))}/><blockquote>“{x.evidence?.quote}”</blockquote></div>)}</div>
+              <div className="doc-section"><h3><span className="section-dot green"/> Confirmed requirements</h3>{(analysis.brief?.confirmed_requirements || confirmed).length===0?<p className="doc-muted">No confirmed requirements. Do not treat unclear items as facts.</p>:(analysis.brief?.confirmed_requirements || confirmed).map((x,i)=><div className="doc-requirement" key={x.id}><b>{typeLabel(x.field)}</b><textarea className="brief-edit-field" rows="2" value={briefEdits[x.id] ?? x.value} onChange={e=>setBriefEdits(v=>({...v,[x.id]:e.target.value}))}/>{briefEdits[x.id] !== undefined && briefEdits[x.id] !== x.value && <small className="gap-hint">Manually edited — this wording is not verified against the client source.</small>}<blockquote>“{x.evidence?.quote}”</blockquote></div>)}</div>
               <div className="doc-section"><h3><span className="section-dot amber"/> To be confirmed</h3>{(analysis.brief?.to_be_confirmed || unclear).length===0?<p className="doc-muted">No unresolved extracted items.</p>:(analysis.brief?.to_be_confirmed || unclear).map(x=><div className="todo-row" key={x.id}><CircleHelp size={15}/><div><b>{typeLabel(x.field)}</b><p>{x.value}</p></div><span>To be confirmed</span></div>)}</div>
               <div className="doc-section"><h3><span className="section-dot grey"/> Decision checklist</h3>{(analysis.gaps || []).map(g=><div className="check-row" key={g.field}><span className={g.status==="settled"?"check-square done":"check-square"}>{g.status==="settled"&&<Check size={11}/>}</span><span>{g.label}</span>{g.blocking&&<small>Blocking</small>}</div>)}</div>
-              <div className="doc-disclaimer"><ShieldCheck size={15}/> AI-assisted. Verify all details with the client before sending.</div></div>
+              <div className="doc-disclaimer"><ShieldCheck size={15}/> Machine-assisted. Verify all details with the client before sending.</div></div>
               <aside className="brief-side"><div className="side-note"><ShieldCheck size={18}/><b>Assumption Firewall</b><p>Unverified details are kept separate. Proposed options are never silently added to the brief.</p></div><div className="side-note"><Fingerprint size={18}/><b>Evidence traceability</b><p>Each confirmed requirement includes the exact client quote used to support it.</p></div><button className="primary-button block-button" onClick={()=>copyText(makeBriefText(),"brief")}>{copied==="brief"?<Check size={16}/>:<Clipboard size={16}/>} Copy brief</button></aside>
             </div>
           </>}
