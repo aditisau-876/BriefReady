@@ -127,21 +127,36 @@ def merge_reply(
             merged.append(item)
             existing_ids.add(item.id)
 
-    # If callers do not send unresolved placeholders, preserve explicit extracted
-    # reply facts as new items instead of silently discarding them.
-    if not unresolved_items:
-        for candidate in candidates:
-            if candidate.validation == "passed" and candidate.status == "confirmed":
-                candidate.id = f"reply_{len(merged)+1:03d}"
-                merged.append(candidate)
-                updated.append(candidate)
-                changes.append({
-                    "item_id": candidate.id,
-                    "field": candidate.field,
-                    "after": candidate.value,
-                    "source": "client_reply",
-                    "evidence_quote": candidate.evidence.quote,
-                })
+    # Preserve every additional explicit fact in the reply, even when the same
+    # reply also answers one or more existing open decisions. Previously these
+    # new facts could be silently dropped whenever unresolved placeholders were
+    # present in the request.
+    merged_signatures = {
+        (item.field, item.evidence.quote.casefold())
+        for item in merged if item.evidence.quote
+    }
+    reply_number = 1
+    for candidate in candidates:
+        if candidate.id in used_candidate_ids:
+            continue
+        if candidate.validation != "passed" or candidate.status != "confirmed":
+            continue
+        signature = (candidate.field, candidate.evidence.quote.casefold())
+        if signature in merged_signatures:
+            continue
+        candidate.id = f"reply_{len(merged) + reply_number:03d}"
+        reply_number += 1
+        merged.append(candidate)
+        updated.append(candidate)
+        merged_signatures.add(signature)
+        changes.append({
+            "item_id": candidate.id,
+            "field": candidate.field,
+            "after": candidate.value,
+            "source": "client_reply",
+            "evidence_quote": candidate.evidence.quote,
+            "change_type": "new_information",
+        })
 
     # If a gap placeholder was left unmatched only because an equivalent
     # extracted item was updated, remove that now-obsolete "unchanged" entry.

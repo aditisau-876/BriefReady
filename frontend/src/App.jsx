@@ -3,10 +3,12 @@ import {
   Activity, ArrowDown, ArrowRight, BadgeCheck, BookOpen, Check, CheckCircle2, Download,
   ChevronDown, CircleHelp, Clipboard, ClipboardCheck, Clock3, Copy, FileText,
   Fingerprint, Flag, HelpCircle, Layers3, LockKeyhole, MessageCircle, PanelLeft,
-  Plus, RefreshCw, Send, ShieldCheck, Sparkles, Target, Upload, WandSparkles,
+  Plus, RefreshCw, Send, ShieldCheck, Sparkles, Target, Upload, WandSparkles, Save, FolderOpen,
   X, AlertCircle, Menu, Settings2, ExternalLink, ListChecks, Zap
 } from "lucide-react";
 import { api } from "./api";
+import WorkspaceDialog from "./WorkspaceDialog";
+import { deleteProject, exportWorkspace, importWorkspace, listSavedProjects, saveProject } from "./workspaceStore";
 
 const SAMPLE = "I need a modern website for my bakery. It should be quick and look premium. I want customers to see our products and contact us. We already have a logo.";
 const statusLabel = { confirmed: "Confirmed", unclear: "Unclear", missing: "Missing" };
@@ -32,6 +34,91 @@ function App() {
   const [editedTitle, setEditedTitle] = useState("");
   const [briefEdits, setBriefEdits] = useState({});
   const [mobileNav, setMobileNav] = useState(false);
+  const [savedProjects, setSavedProjects] = useState([]);
+  const [currentProjectId, setCurrentProjectId] = useState(null);
+  const [showProjects, setShowProjects] = useState(false);
+
+  useEffect(() => { setSavedProjects(listSavedProjects()); }, []);
+
+  const projectSnapshot = (id, name) => ({
+    id, name, source, projectType, mode, tone, analysis, reply, mergeResult,
+    editedTitle, briefEdits,
+  });
+
+  const saveCurrentProject = () => {
+    if (!source.trim() && !analysis) {
+      setError("Add a client request before saving a project.");
+      return;
+    }
+    const proposedName = analysis?.brief?.title || "Untitled project";
+    const name = currentProjectId
+      ? (savedProjects.find((project) => project.id === currentProjectId)?.name || proposedName)
+      : (window.prompt("Name this project", proposedName) || "").trim();
+    if (!name) return;
+    const id = currentProjectId || (window.crypto?.randomUUID?.() || `br_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`);
+    try {
+      saveProject(projectSnapshot(id, name));
+      setCurrentProjectId(id);
+      setSavedProjects(listSavedProjects());
+      setError("");
+      setCopied("saved");
+      window.setTimeout(() => setCopied(""), 1600);
+    } catch (e) { setError(e.message); }
+  };
+
+  const openSavedProject = (project) => {
+    if ((analysis || (source.trim() && source !== SAMPLE)) && !window.confirm("Open another project? Save your current changes first if you want to keep them.")) return;
+    setCurrentProjectId(project.id);
+    setSource(project.source || "");
+    setProjectType(project.projectType || "auto");
+    setMode(project.mode || "ml");
+    setTone(project.tone || "professional");
+    setAnalysis(project.analysis || null);
+    setReply(project.reply || "");
+    setMergeResult(project.mergeResult || null);
+    setEditedTitle(project.editedTitle || project.analysis?.brief?.title || "");
+    setBriefEdits(project.briefEdits || {});
+    setError("");
+    setActiveView("overview");
+    setShowProjects(false);
+  };
+
+  const startNewProject = () => {
+    if ((analysis || (source.trim() && source !== SAMPLE)) && !window.confirm("Start a new project? Save your current changes first if you want to keep them.")) return;
+    setCurrentProjectId(null);
+    setSource(""); setProjectType("auto"); setMode("ml"); setTone("professional");
+    setAnalysis(null); setReply(""); setMergeResult(null); setEditedTitle("");
+    setBriefEdits({}); setError(""); setActiveView("overview"); setActiveTab("confirmed");
+    setShowProjects(false);
+  };
+
+  const removeSavedProject = (project) => {
+    if (!window.confirm(`Delete saved project “${project.name}” from this browser?`)) return;
+    deleteProject(project.id);
+    setSavedProjects(listSavedProjects());
+    if (currentProjectId === project.id) setCurrentProjectId(null);
+  };
+
+  const exportSavedWorkspace = () => {
+    downloadText(JSON.stringify(exportWorkspace(), null, 2), "briefready-workspace-backup.json", "application/json;charset=utf-8");
+  };
+
+  const importSavedWorkspace = async (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    if (file.size > 10 * 1024 * 1024) {
+      setError("Workspace backup is too large. Maximum supported size is 10 MB.");
+      event.target.value = "";
+      return;
+    }
+    try {
+      const parsed = JSON.parse(await file.text());
+      const merged = importWorkspace(parsed);
+      setSavedProjects(merged);
+      setError("");
+    } catch (e) { setError(e.message || "Could not import this workspace backup."); }
+    finally { event.target.value = ""; }
+  };
 
   useEffect(() => { api.health().then(setHealth).catch(() => setHealth(null)); }, []);
 
@@ -50,7 +137,7 @@ function App() {
 
   const runAnalysis = async () => {
     if (!source.trim()) { setError("Paste the client's request first."); return; }
-    setLoading(true); setError(""); setMergeResult(null);
+    setLoading(true); setError(""); setMergeResult(null); setReply("");
     try {
       const result = await api.analyze({ text: source, project_type: projectType, mode, tone });
       setAnalysis(result); setEditedTitle(result.brief?.title || ""); setBriefEdits({});
@@ -163,7 +250,7 @@ function App() {
     </aside>
     {mobileNav && <div className="mobile-scrim" onClick={()=>setMobileNav(false)}/>}
     <main className="main-area">
-      <header className="topbar"><button className="menu-button" onClick={()=>setMobileNav(true)}><Menu size={19}/></button><div className="crumb">Workspace <span>/</span> <b>{nav.find(x=>x[0]===activeView)?.[1] || "Overview"}</b></div><div className="topbar-right"><span className="session-pill"><span/> Session only</span><button className="icon-button" title="Clear session" onClick={()=>{setSource("");setAnalysis(null);setMergeResult(null);setReply("");setError("");setBriefEdits({});setEditedTitle("");setActiveTab("confirmed");setActiveView("overview");}}><RefreshCw size={16}/></button><div className="avatar">BR</div></div></header>
+      <header className="topbar"><button className="menu-button" onClick={()=>setMobileNav(true)}><Menu size={19}/></button><div className="crumb">Workspace <span>/</span> <b>{nav.find(x=>x[0]===activeView)?.[1] || "Overview"}</b></div><div className="topbar-right"><span className="session-pill"><span/> Local workspace</span><button className="secondary-button topbar-action" onClick={()=>setShowProjects(true)}><FolderOpen size={14}/> Projects ({savedProjects.length})</button><button className="secondary-button topbar-action" onClick={saveCurrentProject}><Save size={14}/> {copied==="saved"?"Saved":"Save project"}</button><div className="avatar">BR</div></div></header>
       <div className="page-wrap">
         <section className="page-heading"><div><div className="eyebrow"><Sparkles size={13}/> EVIDENCE-LED PROJECT CLARITY</div><h1>{activeView==="overview"?"Turn vague requests into clear briefs.":activeView==="brief"?"Your project brief.":activeView==="questions"?"Close the decision gaps.":"Keep every client decision traceable."}</h1><p>{activeView==="overview"?"Extract only what the client actually said. Identify what is unclear, what is missing, and what to ask next.":activeView==="brief"?"A shareable brief built from verified client statements—not assumptions.":activeView==="questions"?"Prioritised questions help you get the answers before work begins.":"Paste the client's reply to update unresolved decisions and record what changed."}</p></div><div className="heading-badge"><ShieldCheck size={15}/> No invented facts</div></section>
 
@@ -173,13 +260,13 @@ function App() {
         {activeView==="overview" && <div className="workspace-grid">
           <section className="panel source-panel">
             <div className="panel-head"><div className="panel-title"><div className="panel-icon purple"><FileText size={17}/></div><div><h2>Client's original request</h2><p>Source text · read-only evidence reference</p></div></div><span className="source-lock"><LockKeyhole size={12}/> Source</span></div>
-            <div className="source-body"><textarea value={source} onChange={e=>{setSource(e.target.value);if(analysis){setAnalysis(null);setMergeResult(null);setBriefEdits({});setEditedTitle("");}}} placeholder="Paste the client's WhatsApp message, email, or project request here..." spellCheck="false"/><div className="source-meta"><span>{source.length.toLocaleString()} characters</span><span>Max 15,000 characters (backend limit)</span></div></div>
-            <div className="analysis-controls"><div className="control-row"><label>Project type</label><select value={projectType} onChange={e=>setProjectType(e.target.value)}><option value="auto">Auto-detect</option><option value="website">Website</option><option value="mobile_app">Mobile app</option><option value="logo">Logo / Branding</option><option value="video">Video</option><option value="content_writing">Content writing</option><option value="general">Other / General</option></select></div>
-              <div className="control-row"><label>Analysis mode</label><select value={mode} onChange={e=>setMode(e.target.value)}><option value="ml">Hybrid ML + Rules</option><option value="rules">Rules-only fallback</option><option value="ai">Optional AI provider</option></select></div>
+            <div className="source-body"><textarea value={source} onChange={e=>{setSource(e.target.value);setReply("");if(analysis){setAnalysis(null);setMergeResult(null);setBriefEdits({});setEditedTitle("");}}} placeholder="Paste the client's WhatsApp message, email, or project request here..." spellCheck="false"/><div className="source-meta"><span>{source.length.toLocaleString()} characters</span><span>Max 15,000 characters (backend limit)</span></div></div>
+            <div className="analysis-controls"><div className="control-row"><label>Project type</label><select value={projectType} onChange={e=>{setProjectType(e.target.value);setAnalysis(null);setMergeResult(null);setReply("");setBriefEdits({});}}><option value="auto">Auto-detect</option><option value="website">Website</option><option value="mobile_app">Mobile app</option><option value="logo">Logo / Branding</option><option value="video">Video</option><option value="content_writing">Content writing</option><option value="general">Other / General</option></select></div>
+              <div className="control-row"><label>Analysis mode</label><select value={mode} onChange={e=>{setMode(e.target.value);setAnalysis(null);setMergeResult(null);setReply("");}}><option value="ml">Hybrid ML + Rules</option><option value="rules">Rules-only fallback</option><option value="ai">Optional AI provider</option></select></div>
               <div className="control-row"><label>Question tone</label><select value={tone} onChange={e=>setTone(e.target.value)}><option value="professional">Professional</option><option value="casual">Casual</option><option value="whatsapp">WhatsApp</option><option value="hinglish">Hinglish intro</option></select></div>
             </div>
             <button className="primary-button analyze-button" onClick={runAnalysis} disabled={loading || !source.trim()}>{loading?<><span className="spinner"/> Analysing request...</>:<><WandSparkles size={17}/> Analyse client request <ArrowRight size={16}/></>}</button>
-            <div className="source-foot"><LockKeyhole size={12}/> Your pasted text is processed by your backend. This frontend does not save it.</div>
+            <div className="source-foot"><LockKeyhole size={12}/> Analysis is sent to your backend. Projects are saved locally only when you choose Save project.</div>
           </section>
 
           <section className="results-column">
@@ -230,6 +317,7 @@ function App() {
         <footer className="page-footer"><span>© 2026 BriefReady</span><span><ShieldCheck size={13}/> Evidence first. Human approved.</span><span>Built for freelancers & small teams</span></footer>
       </div>
     </main>
+    {showProjects && <WorkspaceDialog projects={savedProjects} onClose={()=>setShowProjects(false)} onNew={startNewProject} onOpen={openSavedProject} onDelete={removeSavedProject} onExport={exportSavedWorkspace} onImport={importSavedWorkspace}/>}
   </div>;
 }
 export default App;

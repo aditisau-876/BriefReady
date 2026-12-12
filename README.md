@@ -21,6 +21,9 @@ Its core principle is:
 - **Clarification questions:** generates questions from open checklist items and vague terms.
 - **Reply Merge:** extracts explicit answers from a pasted client reply, preserves reply provenance, and refreshes the brief, gaps, questions, and readiness result.
 - **Markdown export:** copy or download the generated brief as a `.md` file.
+- **Local project library:** save, reopen, create, and delete projects in this browser without creating an account.
+- **Workspace backup:** export saved projects as JSON and import that backup in another browser or device.
+- **Deployment automation:** use the included `render.yaml` Blueprint or deploy services manually; GitHub Actions runs backend tests and the frontend build on pushes and pull requests.
 - **Fallback mode:** deterministic Rules mode remains available if the model artifact cannot load.
 
 ## The model
@@ -99,7 +102,7 @@ BriefReady/
 - npm
 - Git (for deployment)
 
-No database or user account system is configured. The current frontend keeps work in browser memory for the active session; refreshing or closing the page clears it. The backend does not intentionally persist pasted client messages. Do not submit confidential client material unless your deployment's privacy and data-handling requirements have been reviewed.
+No authentication or server-side project database is configured. Projects are stored in this browser's local storage only when the user chooses **Save project**. Use the workspace JSON backup to move projects between browsers. Browser local storage is not encrypted; avoid saving highly sensitive client data on shared devices. The backend processes analysis requests in memory and does not intentionally persist pasted client messages. Review hosting and privacy requirements before submitting confidential client material.
 
 ## Run locally on Windows 11
 
@@ -200,7 +203,7 @@ From `backend/` with the virtual environment active:
 python -m pytest -q
 ```
 
-The current backend test suite contains 29 tests covering:
+The current backend test suite contains 32 tests covering:
 - Health endpoint and model availability.
 - Default ML and rules modes.
 - Exact quote and displayed-value traceability; fabricated or paraphrased values are downgraded.
@@ -208,14 +211,15 @@ The current backend test suite contains 29 tests covering:
 - Negation/exclusion handling.
 - Project-type aliases.
 - Readiness calculation.
-- Reply Merge updates, field matching, and refreshed gap state.
+- Reply Merge updates, field matching, preservation of additional reply facts, and refreshed gap state.
+- Decision-pack field alias matching (for example, page-count evidence settling the pages gap).
 - Potential scope-conflict warnings and human-review safeguards.
 
-The frontend JSX/JavaScript files passed a syntax parse during this update. A full `npm ci`/Vite production build could not be completed in the build environment because dependency installation timed out; run `npm ci && npm run build` locally before release.
+Frontend JSX/JavaScript syntax transpilation and the local workspace-store save/open/delete/import/export smoke test passed. A full `npm ci`/Vite production build could not be completed in the authoring environment because dependency installation timed out; run `npm ci && npm run build` locally before release. The included GitHub Actions workflow performs this build on GitHub-hosted runners.
 
 ## Deploy on Render
 
-Deploy the backend as a Web Service and the frontend as a Static Site from the same Git repository.
+Deploy the backend as a Web Service and the frontend as a Static Site from the same Git repository. A `render.yaml` Blueprint is included at the repository root. In Render, choose **New → Blueprint**, connect the repository, and review the two services before applying. The Blueprint uses the service names `briefready-api` and `briefready-frontend`; if you change either name or use a custom domain, update `VITE_API_BASE_URL` and `CORS_ORIGINS` accordingly. You can also create the services manually using the steps below.
 
 ### A. Backend Web Service
 
@@ -308,6 +312,8 @@ Never commit `.env` files, API keys, virtual environments, or `node_modules`. Th
 
 ## Current limitations / next development steps
 
+- Saved project data is local to one browser profile until exported; there is no cloud sync or cross-device collaboration.
+- Local storage is not encrypted. Do not use the local project library for highly sensitive client material on shared devices.
 - The classifier is single-label. A sentence containing several independent intents may need multi-label or better clause-level handling.
 - Rules and model suggestions are conservative; indirect phrasing may remain unresolved.
 - Reply Merge currently updates fields it can match to explicit deterministic extraction patterns. Some checklist answers may remain unresolved for manual review.
